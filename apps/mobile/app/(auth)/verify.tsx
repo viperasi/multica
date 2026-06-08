@@ -72,7 +72,7 @@ export default function Verify() {
     <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View className="flex-1 justify-center px-6 gap-6">
           <View className="items-center gap-3">

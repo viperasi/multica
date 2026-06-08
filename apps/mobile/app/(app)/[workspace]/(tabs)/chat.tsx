@@ -388,7 +388,7 @@ export default function ChatTab() {
       />
       {availability === "none" ? <NoAgentBanner /> : null}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
       >
         <ChatMessageList

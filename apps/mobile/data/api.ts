@@ -121,15 +121,8 @@ import type { ZodType } from "zod";
 import { getCurrentSlug } from "./workspace-store";
 import { parseWithFallback } from "@/lib/parse-response";
 import { createRequestId } from "@/lib/request-id";
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
-
-if (!API_URL) {
-  throw new Error(
-    "EXPO_PUBLIC_API_URL is not set. Add it to apps/mobile/.env.development.local " +
-      "(see apps/mobile/.env.staging for an example).",
-  );
-}
+import { Platform } from "react-native";
+import { getEffectiveApiUrl } from "@/lib/server-config";
 
 export interface LoginResponse {
   token: string;
@@ -200,7 +193,7 @@ class ApiClient {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       "X-Client-Platform": "mobile",
-      "X-Client-OS": "ios",
+      "X-Client-OS": Platform.OS,
       "X-Client-Version": "0.1.0",
       "X-Request-ID": rid,
       ...((init.headers as Record<string, string>) ?? {}),
@@ -237,11 +230,13 @@ class ApiClient {
       else callerSignal.addEventListener("abort", onCallerAbort);
     }
 
+    const baseUrl = getEffectiveApiUrl();
+
     console.log(`[api] → ${method} ${path}`, { rid });
 
     let res: Response;
     try {
-      res = await fetch(`${API_URL}${path}`, {
+      res = await fetch(`${baseUrl}${path}`, {
         ...init,
         signal: controller.signal,
         headers,
@@ -1195,7 +1190,7 @@ class ApiClient {
     const headers: Record<string, string> = {
       // No Content-Type — let fetch set the multipart boundary.
       "X-Client-Platform": "mobile",
-      "X-Client-OS": "ios",
+      "X-Client-OS": Platform.OS,
       "X-Client-Version": "0.1.0",
       "X-Request-ID": rid,
     };
@@ -1215,7 +1210,8 @@ class ApiClient {
 
     console.log(`[api] → POST ${path}`, { rid, filename: asset.name });
 
-    const res = await fetch(`${API_URL}${path}`, {
+    const baseUrl = getEffectiveApiUrl();
+    const res = await fetch(`${baseUrl}${path}`, {
       method: "POST",
       headers,
       body: formData,

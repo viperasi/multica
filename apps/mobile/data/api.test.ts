@@ -29,7 +29,7 @@ describe("api runtime base URL and platform header", () => {
   });
 
   it("sends X-Client-OS from Platform.OS instead of a hardcoded value", async () => {
-    const fetchMock = vi.fn(async () => Response.json([]));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json([]));
     vi.stubGlobal("fetch", fetchMock);
     await api.listAgents();
     const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
@@ -37,7 +37,7 @@ describe("api runtime base URL and platform header", () => {
   });
 
   it("sends the same platform header on the multipart upload path", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
       Response.json({ id: "att-1", filename: "f.txt", url: "mc://file/att-1" }),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -47,7 +47,7 @@ describe("api runtime base URL and platform header", () => {
   });
 
   it("re-reads the server address on every request, not once at module load", async () => {
-    const fetchMock = vi.fn(async () => Response.json([]));
+    const fetchMock = vi.fn(async (_url: string) => Response.json([]));
     vi.stubGlobal("fetch", fetchMock);
     await api.listAgents();
     serverConfig.apiUrl = "https://other.example.test";

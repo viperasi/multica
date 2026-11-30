@@ -1,6 +1,6 @@
-# Multica Mobile (iOS)
+# Multica Mobile (iOS & Android)
 
-Expo + React Native iOS client for Multica. Independent from web/desktop — shares types and pure utilities from `@multica/core/`. See [`AGENTS.md`](./AGENTS.md) for mobile architecture and development rules; `package.json` records the current dependency versions.
+Expo + React Native iOS/Android client for Multica. Independent from web/desktop — shares types and pure utilities from `@multica/core/`. See [`AGENTS.md`](./AGENTS.md) for mobile architecture and development rules; `package.json` records the current dependency versions.
 
 ## Just want to use it on your phone? (no development)
 
@@ -49,8 +49,16 @@ Everything below is for app developers — you can ignore the rest if you only w
 | `pnpm ios:mobile:device:staging:release` | Full rebuild + install on **USB iPhone**, Release (standalone) | staging |
 | `pnpm ios:mobile:device:prod` | Full rebuild + install on **USB iPhone**, Debug | production |
 | `pnpm ios:mobile:device:prod:release` | Full rebuild + install on **USB iPhone**, Release (standalone) | production |
+| `pnpm android:mobile` | Full rebuild + install on **Android device/emulator**, Debug | local |
+| `pnpm android:mobile:staging` | Full rebuild + install on **Android device/emulator**, Debug | staging |
+| `pnpm android:mobile:prod` | Full rebuild + install on **Android device/emulator**, Debug | production |
+| `pnpm android:mobile:device` | Full rebuild + install on **USB Android device**, Debug | local |
+| `pnpm android:mobile:device:staging` | Full rebuild + install on **USB Android device**, Debug | staging |
+| `pnpm android:mobile:device:staging:release` | Full rebuild + install on **USB Android device**, Release (standalone) | staging |
+| `pnpm android:mobile:device:prod` | Full rebuild + install on **USB Android device**, Debug | production |
+| `pnpm android:mobile:device:prod:release` | Full rebuild + install on **USB Android device**, Release (standalone) | production |
 
-`dev:*` runs Metro only — assumes the matching variant is already installed. `ios:mobile*` does a full native rebuild + install.
+`dev:*` runs Metro only — assumes the matching variant is already installed. `ios:mobile*` / `android:mobile*` do a full native rebuild + install.
 
 Bundle id and display name switch on `APP_ENV` (see `app.config.ts`), so Dev / Staging / Production variants can coexist on the same device or simulator.
 
@@ -147,11 +155,34 @@ Boots the simulator, builds, installs the dev-client. Faster to iterate than a d
 
 A free Apple ID signs builds for **7 days only**, Debug and Release both. After that the app refuses to launch on the iPhone. Plug back into the Mac and re-run the corresponding `ios:mobile:device*` script to re-sign. Simulator builds are unaffected. The only workaround for the device limit is an Apple Developer Program account ($99/yr), which extends to 1 year.
 
+## Android
+
+Prerequisites: Android Studio (which installs the SDK under `~/Library/Android/sdk` on macOS), JDK 17, and `ANDROID_HOME` pointing at the SDK — non-login shells often lack it:
+
+```bash
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+```
+
+If `/usr/libexec/java_home` resolves to a JDK older than 17, point `JAVA_HOME` at a JDK 17 install explicitly (an SDKMAN install, or Android Studio's bundled JBR at `/Applications/Android Studio.app/Contents/jbr/Contents/Home`).
+
+Run any `android:mobile*` script — the wrapper (`scripts/android-run.sh`) prebuilds `android/` from `app.config.ts` before every run, mirroring the iOS wrapper.
+
+### Standalone release APK
+
+```bash
+cd apps/mobile
+APP_ENV=production pnpm exec expo prebuild -p android --no-install
+cd android && ./gradlew assembleRelease
+```
+
+The APK lands at `android/app/build/outputs/apk/release/app-release.apk`. The Expo template signs release builds with the debug keystore — fine for personal/self-hosted installs, not for any store. Never commit a keystore.
+
+Android 9+ blocks cleartext HTTP by default. The login screen's server-address field accepts `http://`, but a LAN `http://ip:port` target fails with an opaque network error on Android 9+ unless the build opts into cleartext traffic (`usesCleartextTraffic` in `app.config.ts`'s android section). Prefer HTTPS.
+
 ## Pointing at a different backend
 
-Edit `EXPO_PUBLIC_API_URL` in `.env.staging`, `.env.production.local`, or `.env.development.local` (whichever variant you're running). Then:
+The compile-time value still sets the default: edit `EXPO_PUBLIC_API_URL` in `.env.staging`, `.env.production.local`, or `.env.development.local` (whichever variant you're running), then restart Metro for Debug builds or re-run the release build for an installed Release build.
 
-- For an installed **Debug build**: restart Metro (`pnpm dev:mobile:staging`) so the next JS bundle picks up the new value.
-- For an installed **Release build**: re-run the `ios:mobile:device:staging:release` command — the value is baked into the embedded bundle at build time.
+But it's no longer the only way: the login screen's **Configure server address** action persists an address in the device keychain, and it wins over the compile-time value for REST, the realtime WebSocket, and attachments alike. A release build without any compile-time value cold-starts to the login screen; point it at your server there and switch without repackaging. Clearing the configured address falls back to the compile-time value.
 
-For local backend testing, use your Mac's LAN IP (`ipconfig getifaddr en0`), not `localhost`.
+For local backend testing, use your Mac's LAN IP (`ipconfig getifaddr en0`), not `localhost` — and mind the cleartext-HTTP note in the Android section.

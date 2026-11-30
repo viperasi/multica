@@ -105,11 +105,15 @@ export function stripLeadingSeparator(argv) {
 export function normalizeGitVersion(raw) {
   if (!raw) return null;
   const stripped = raw.replace(/^v/, "");
-  if (!/^\d/.test(stripped)) {
-    // No reachable tag — `git describe` fell back to just the commit hash.
-    return `0.0.0-${stripped}`;
+  // Match valid semver: MAJOR(.MINOR(.PATCH))(-prerelease)(+build).
+  // The leading digit must be followed by '.' or end-of-string so that a
+  // commit hash that happens to start with a digit (e.g. "3cd72a53") is
+  // correctly identified as a non-semver string and wrapped as 0.0.0-<hash>.
+  if (/^\d+(\.|$)/.test(stripped)) {
+    return stripped;
   }
-  return stripped;
+  // No reachable tag — `git describe` fell back to just the commit hash.
+  return `0.0.0-${stripped}`;
 }
 
 function deriveVersion() {

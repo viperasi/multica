@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -47,6 +48,29 @@ func NewLogger(component string) *slog.Logger {
 		NoColor:    !isTerminal(os.Stderr),
 	})
 	return slog.New(handler).With("component", component)
+}
+
+// StderrIsTerminal reports whether this process's stderr is attached to a
+// terminal. The daemon uses it to distinguish a user running
+// `daemon start --foreground` in a shell (log live to the terminal) from a
+// detached/background child whose stderr is redirected to a file (rotate into
+// daemon.log instead).
+func StderrIsTerminal() bool {
+	return isTerminal(os.Stderr)
+}
+
+// NewWriterLoggerDefault builds a named slog logger that writes structured output to w, and installs the same handler as the global slog
+// default so bare slog.Info/Warn/... calls (e.g. from LoadConfig) land in the
+// same sink. Pass noColor for a file or rotating writer.
+func NewWriterLoggerDefault(component string, w io.Writer, level string, noColor bool) *slog.Logger {
+	handler := tint.NewHandler(w, &tint.Options{
+		Level:      parseLevel(level),
+		TimeFormat: "15:04:05.000",
+		NoColor:    noColor,
+	})
+	base := slog.New(handler)
+	slog.SetDefault(base)
+	return base.With("component", component)
 }
 
 // RequestAttrs extracts request_id, user_id, and X-Client-* metadata from

@@ -1,41 +1,46 @@
 import { test, expect } from "@playwright/test";
-import { loginAsDefault, openWorkspaceMenu } from "./helpers";
+import { appRail, loginAsDefault, waitForPageText } from "./helpers";
+
+const ROUTE_CHANGE_TIMEOUT = 30000;
 
 test.describe("Navigation", () => {
   test.beforeEach(async ({ page }) => {
     await loginAsDefault(page);
   });
 
-  test("sidebar navigation works", async ({ page }) => {
-    // Click Inbox
-    await page.locator("nav a", { hasText: "Inbox" }).click();
-    await page.waitForURL("**/inbox");
-    await expect(page).toHaveURL(/\/inbox/);
+  test("rail navigation works", async ({ page }) => {
+    const rail = appRail(page);
+    // Team lands on its first page, Agents.
+    await rail.getByRole("link", { name: "Team" }).click();
+    await expect(page).toHaveURL(/\/agents/, { timeout: ROUTE_CHANGE_TIMEOUT });
+    await waitForPageText(page, "Agents");
+    // Each destination renames the browser tab after itself (MUL-6222).
+    await expect(page).toHaveTitle("Agents | Multica");
 
-    // Click Agents
-    await page.locator("nav a", { hasText: "Agents" }).click();
-    await page.waitForURL("**/agents");
-    await expect(page).toHaveURL(/\/agents/);
+    await rail.getByRole("link", { name: "Chat" }).click();
+    await expect(page).toHaveURL(/\/chat/, { timeout: ROUTE_CHANGE_TIMEOUT });
+    await expect(page).toHaveTitle("Chat | Multica");
 
-    // Click Issues
-    await page.locator("nav a", { hasText: "Issues" }).click();
-    await page.waitForURL("**/issues");
-    await expect(page).toHaveURL(/\/issues/);
+    // Work lands on its first page, Issues.
+    await rail.getByRole("link", { name: "Work", exact: true }).click();
+    await expect(page).toHaveURL(/\/issues/, { timeout: ROUTE_CHANGE_TIMEOUT });
+    await waitForPageText(page, "All issues");
+    await expect(page).toHaveTitle("Issues | Multica");
   });
 
-  test("settings page loads via workspace menu", async ({ page }) => {
-    // Settings is inside the workspace dropdown menu
-    await openWorkspaceMenu(page);
-    await page.locator("text=Settings").click();
-    await page.waitForURL("**/settings");
+  test("settings page loads via the rail", async ({ page }) => {
+    await appRail(page).getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings/, { timeout: ROUTE_CHANGE_TIMEOUT });
+    await waitForPageText(page, "Settings");
 
-    await expect(page.getByRole("heading", { name: "Workspace" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "General" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Members" })).toBeVisible();
   });
 
   test("agents page shows agent list", async ({ page }) => {
-    await page.locator("nav a", { hasText: "Agents" }).click();
-    await page.waitForURL("**/agents");
+    await appRail(page).getByRole("link", { name: "Team" }).click();
+    await expect(page).toHaveURL(/\/agents/, { timeout: ROUTE_CHANGE_TIMEOUT });
+    await waitForPageText(page, "Agents");
 
     // Should show "Agents" heading
     await expect(page.locator("text=Agents").first()).toBeVisible();

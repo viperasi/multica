@@ -85,7 +85,7 @@ test.describe("Chat attachments", () => {
 
     const userRow = await pgc.query(
       `SELECT id FROM "user" WHERE email = $1 LIMIT 1`,
-      ["e2e@multica.ai"],
+      [api.getEmail()],
     );
     if (userRow.rows.length === 0) throw new Error("e2e user missing");
     const userId = userRow.rows[0].id as string;
@@ -114,8 +114,8 @@ test.describe("Chat attachments", () => {
     createdAgentId = agentIns.rows[0].id as string;
 
     const sessionIns = await pgc.query(
-      `INSERT INTO chat_session (workspace_id, agent_id, creator_id, title, status)
-       VALUES ($1, $2, $3, 'E2E Chat Attachment Session', 'active')
+      `INSERT INTO chat_session (workspace_id, agent_id, creator_id, title, status, explicitly_created_at)
+       VALUES ($1, $2, $3, 'E2E Chat Attachment Session', 'active', now())
        RETURNING id`,
       [ws.id, createdAgentId, userId],
     );

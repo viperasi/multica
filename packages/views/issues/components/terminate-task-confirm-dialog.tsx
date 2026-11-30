@@ -13,8 +13,8 @@ import {
 import { useT } from "../../i18n";
 
 // Reusable confirm step for the two issue-detail surfaces that terminate
-// a single agent task — the sticky AgentLiveCard banner and the row
-// action inside ExecutionLogSection. Task cancellation is irreversible
+// a single agent task — the header live chip popover (IssueAgentHeaderChip)
+// and the row action inside ExecutionLogSection. Task cancellation is irreversible
 // and a misclick on a long-running run is costly, so both entry points
 // route through this dialog instead of firing the cancel request on the
 // first click.
@@ -26,6 +26,7 @@ import { useT } from "../../i18n";
 interface TerminateTaskConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
   onConfirm: () => void;
   // Running tasks may take a few seconds to fully halt on the daemon
   // side. Queued tasks cancel immediately, so we omit the note to keep
@@ -36,15 +37,18 @@ interface TerminateTaskConfirmDialogProps {
 export function TerminateTaskConfirmDialog({
   open,
   onOpenChange,
+  onOpenChangeComplete,
   onConfirm,
   showRunningNote = false,
 }: TerminateTaskConfirmDialogProps) {
   const { t } = useT("issues");
 
-  if (!open) return null;
-
   return (
-    <AlertDialog open onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       <AlertDialogContent
         // Stop clicks inside the dialog from bubbling to the row /
         // banner underneath (the dialog can render inside a clickable

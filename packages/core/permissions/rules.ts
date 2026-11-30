@@ -17,10 +17,18 @@ import { ALLOW, deny, type Decision, type PermissionContext } from "./types";
  * Returning a `Decision` (not a boolean) lets every surface — disabled state,
  * tooltip, banner copy — read the same `reason` and stay consistent without
  * sprinkling copy through the view layer.
+ *
+ * Guests (MUL-9420) are deny-by-default, like the server's route allowlist in
+ * `server/internal/middleware/guest.go`: a rule allows a guest only for what
+ * that list lets through, even on a resource the guest created or owned
+ * before it became a guest. Add every new rule to the guest table in
+ * `guest-deny.test.ts`.
  */
 
 const isAdminLike = (role: MemberRole | null) =>
   role === "owner" || role === "admin";
+
+const guestDenied = (message: string) => deny("guest_role", message);
 
 // ---- Agents ----------------------------------------------------------------
 
@@ -33,6 +41,7 @@ export function canEditAgent(agent: Agent, ctx: PermissionContext): Decision {
   if (ctx.userId === null) {
     return deny("not_authenticated", "Sign in to edit this agent.");
   }
+  if (ctx.role === "guest") return guestDenied("Guests can't edit agents.");
   if (isAdminLike(ctx.role)) return ALLOW;
   if (agent.owner_id !== null && agent.owner_id === ctx.userId) return ALLOW;
   return deny(
@@ -42,9 +51,17 @@ export function canEditAgent(agent: Agent, ctx: PermissionContext): Decision {
 }
 
 /**
- * Assign an agent to an issue. Workspace-visibility agents are assignable by
- * any workspace member; private agents are restricted to their owner plus
- * workspace admins/owners. Mirrors `issue.go:1471-1490`.
+ * Invoke an agent — assign it to an issue, @mention it, chat with it, or
+ * otherwise trigger a run. Mirrors the MUL-3963 backend invocation gate,
+ * which reads `permission_mode` + `invocation_targets` (NOT the derived
+ * `visibility` field):
+ *
+ *   - owner: always
+ *   - permission_mode "private": ONLY the owner. This is the key behavior
+ *     change — workspace admins NO LONGER bypass a private agent.
+ *   - permission_mode "public_to" + workspace target: any workspace member
+ *   - permission_mode "public_to" + member target: only the matching user
+ *   - team target: reserved, INERT in v1 (never grants)
  */
 export function canAssignAgentToIssue(
   agent: Agent,
@@ -53,18 +70,46 @@ export function canAssignAgentToIssue(
   if (ctx.userId === null) {
     return deny("not_authenticated", "Sign in to assign agents.");
   }
-  if (agent.visibility === "workspace") {
+  // Guests never run agents, not even one they owned as a member.
+  if (ctx.role === "guest") return guestDenied("Guests can't assign work to agents.");
+
+  // The owner may always invoke their own agent, regardless of mode.
+  if (agent.owner_id !== null && agent.owner_id === ctx.userId) {
+    return ALLOW;
+  }
+
+  if (agent.permission_mode === "private") {
+    return deny(
+      "private_visibility",
+      "Personal agent — only the owner can assign work.",
+    );
+  }
+
+  // permission_mode === "public_to": resolve the invocation grants. A
+  // workspace grant opens invocation to any workspace member. The `?? []`
+  // guards against legacy self-host backends / stale caches that omit the
+  // field even though the type says required-array (GH #4915).
+  const targets = agent.invocation_targets ?? [];
+  if (targets.some((t) => t.target_type === "workspace")) {
     if (ctx.role === null) {
       return deny("not_member", "Join this workspace to assign agents.");
     }
     return ALLOW;
   }
-  // visibility === "private"
-  if (isAdminLike(ctx.role)) return ALLOW;
-  if (agent.owner_id !== null && agent.owner_id === ctx.userId) return ALLOW;
+
+  // A member grant opens invocation to exactly the targeted user. Team
+  // targets are reserved and INERT in v1 — they never grant.
+  if (
+    targets.some(
+      (t) => t.target_type === "member" && t.target_id === ctx.userId,
+    )
+  ) {
+    return ALLOW;
+  }
+
   return deny(
     "private_visibility",
-    "Personal agent — only the owner and workspace admins can assign work.",
+    "Restricted agent — you don't have access to assign work to it.",
   );
 }
 
@@ -74,6 +119,7 @@ export function canEditSkill(skill: Skill, ctx: PermissionContext): Decision {
   if (ctx.userId === null) {
     return deny("not_authenticated", "Sign in to edit this skill.");
   }
+  if (ctx.role === "guest") return guestDenied("Guests can't edit skills.");
   if (isAdminLike(ctx.role)) return ALLOW;
   if (skill.created_by !== null && skill.created_by === ctx.userId) {
     return ALLOW;
@@ -89,6 +135,9 @@ export function canDeleteSkill(skill: Skill, ctx: PermissionContext): Decision {
 }
 
 // ---- Comments --------------------------------------------------------------
+
+// A guest may edit and delete its own comments: the server lets those routes
+// through and the handler allows only the author.
 
 export function canEditComment(
   comment: Comment,
@@ -139,6 +188,7 @@ export function canDeleteRuntime(
   if (ctx.userId === null) {
     return deny("not_authenticated", "Sign in to delete runtimes.");
   }
+  if (ctx.role === "guest") return guestDenied("Guests can't delete runtimes.");
   if (isAdminLike(ctx.role)) return ALLOW;
   if (runtime.owner_id !== null && runtime.owner_id === ctx.userId) {
     return ALLOW;
@@ -164,6 +214,18 @@ export function canDeleteWorkspace(ctx: PermissionContext): Decision {
   return deny(
     "not_owner_role",
     "Only the workspace owner can delete this workspace.",
+  );
+}
+
+/**
+ * Clear a finished run's log. Mirrors `PurgeTaskTranscript`
+ * (`server/internal/handler/task_transcript_purge.go`): owners and admins only.
+ */
+export function canPurgeRunLog(ctx: PermissionContext): Decision {
+  if (isAdminLike(ctx.role)) return ALLOW;
+  return deny(
+    "not_admin_role",
+    "Only workspace owners and admins can clear a run's log.",
   );
 }
 

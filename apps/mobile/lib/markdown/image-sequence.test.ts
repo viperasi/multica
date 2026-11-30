@@ -24,6 +24,12 @@ vi.mock("react-native", () => ({
 vi.mock("expo-image", () => ({ Image: "ExpoImage" }));
 vi.mock("react-native-image-viewing", () => ({ default: "ImageView" }));
 vi.mock("@/components/ui/text", () => ({ Text: "Text" }));
+// markdown-image resolves attachment URLs through lib/server-config, which
+// pulls in expo-secure-store; fake the store so the import chain stays
+// headless (nothing here exercises configured-address behavior).
+vi.mock("expo-secure-store", () => ({
+  getItem: () => null,
+}));
 
 import { preprocessMobileMarkdown } from "./preprocess";
 import { splitMarkdown } from "./split-markdown";

@@ -41,17 +41,7 @@ import { useWorkspaceStore } from "@/data/workspace-store";
 import { getToken } from "@/data/secure-storage";
 import { api } from "@/data/api";
 import { WSClient } from "./ws-client";
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
-
-if (!API_URL) {
-  // ApiClient already throws on this; keeping a defensive check here
-  // avoids a confusing "URL constructor failed" deep in WSClient.
-  throw new Error("EXPO_PUBLIC_API_URL is not set");
-}
-
-// http(s)://host → ws(s)://host/ws
-const WS_URL = `${API_URL.replace(/^http/, "ws")}/ws`;
+import { getEffectiveApiUrl } from "@/lib/server-config";
 
 const RealtimeContext = createContext<WSClient | null>(null);
 
@@ -94,8 +84,20 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       const token = await getToken();
       if (cancelled || !token) return;
 
+      // Derive per connection: the in-app configured address must take
+      // effect on the next workspace visit, not after a JS reload. No
+      // address (fresh install, nothing configured, empty compile-time
+      // value) stays disconnected — the login screen is where the user
+      // fixes that, and a crash here would prevent exactly that.
+      let wsUrl: string;
+      try {
+        wsUrl = `${getEffectiveApiUrl().replace(/^http/, "ws")}/ws`;
+      } catch {
+        return;
+      }
+
       ws = new WSClient({
-        url: WS_URL,
+        url: wsUrl,
         token,
         // Re-read per connection rather than reusing the token captured
         // above: a session renewed since this effect ran would otherwise keep

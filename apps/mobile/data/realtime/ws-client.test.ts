@@ -2,6 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WSClient } from "./ws-client";
 
+// BLA-207: the dial URL's client_os must come from Platform.OS — the
+// 2026-11-28 rebase regressed it to a hardcoded "ios", so the server saw
+// every Android phone as an iPhone.
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+
 class MockWebSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -51,6 +56,31 @@ function connectAuthenticatedClient() {
   socket.receive({ type: "auth_ack" });
   return { client, socket };
 }
+
+describe("WSClient dial URL", () => {
+  beforeEach(() => {
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    MockWebSocket.instances = [];
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("reports the real client platform in the query string", () => {
+    const client = new WSClient({
+      url: "wss://example.test/ws",
+      token: "token",
+      workspaceSlug: "workspace",
+    });
+    client.connect();
+    const params = new URL(MockWebSocket.instances[0]!.url).searchParams;
+    expect(params.get("client_os")).toBe("android");
+    expect(params.get("client_platform")).toBe("mobile");
+    client.disconnect();
+  });
+});
 
 describe("WSClient application heartbeat", () => {
   beforeEach(() => {

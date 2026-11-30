@@ -22,6 +22,8 @@ vi.mock("react-native", () => ({
       return { remove: vi.fn() };
     },
   },
+  // ws-client reads Platform.OS for the dial URL's client_os param.
+  Platform: { OS: "ios" },
 }));
 vi.mock("@react-native-community/netinfo", () => ({
   default: { addEventListener: () => vi.fn() },
@@ -31,10 +33,27 @@ vi.mock("@/data/workspace-store", () => ({ useWorkspaceStore: () => lifecycle.ws
 vi.mock("@/data/secure-storage", () => ({ getToken: async () => "token" }));
 vi.mock("@/data/api", () => ({ api: { getToken: () => "token" } }));
 
+// The WS address derives from the effective API URL per connection; the
+// test pins what lib/server-config would return (configured address
+// preferred, compile-time env as fallback).
+const serverConfig = vi.hoisted(() => ({ apiUrl: "https://example.test" as string }));
+vi.mock("@/lib/server-config", () => ({
+  getEffectiveApiUrl: () => {
+    if (!serverConfig.apiUrl) {
+      throw new Error("No API URL configured.");
+    }
+    return serverConfig.apiUrl;
+  },
+}));
+
 // Run the provider's effect and its actual WSClient, without rendering RN.
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
-  constructor() { MockWebSocket.instances.push(this); }
+  url: string;
+  constructor(url: string) {
+    this.url = url;
+    MockWebSocket.instances.push(this);
+  }
   close() {}
 }
 
@@ -49,7 +68,7 @@ describe("RealtimeProvider foreground recovery", () => {
     lifecycle.onAppState = undefined;
     MockWebSocket.instances = [];
     vi.stubGlobal("WebSocket", MockWebSocket);
-    vi.stubEnv("EXPO_PUBLIC_API_URL", "https://example.test");
+    serverConfig.apiUrl = "https://example.test";
     vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
@@ -117,6 +136,33 @@ describe("RealtimeProvider foreground recovery", () => {
     expect(RealtimeProvider({ children: null }).props.value).not.toBeNull();
     lifecycle.userId = null;
     expect(RealtimeProvider({ children: null }).props.value).toBeNull();
+  });
+
+  // BLA-207: the configured in-app server address must steer the realtime
+  // socket too, not just REST — a self-hosted user pointing the app at a
+  // LAN host otherwise keeps pushing against the compile-time URL.
+  it("derives the WS URL from the configured server address", async () => {
+    serverConfig.apiUrl = "https://configured.example.test";
+    const { RealtimeProvider } = await import("./realtime-provider");
+    RealtimeProvider({ children: null });
+    cleanup = lifecycle.setup!();
+    await Promise.resolve();
+    expect(MockWebSocket.instances).toHaveLength(1);
+    // The base is ours; ws-client appends workspace_slug/client_* params.
+    const dialed = new URL(MockWebSocket.instances[0]!.url);
+    expect(`${dialed.protocol}//${dialed.host}${dialed.pathname}`).toBe(
+      "wss://configured.example.test/ws",
+    );
+  });
+
+  it("stays disconnected instead of throwing when no address exists", async () => {
+    serverConfig.apiUrl = "";
+    const { RealtimeProvider } = await import("./realtime-provider");
+    RealtimeProvider({ children: null });
+    cleanup = lifecycle.setup!();
+    await Promise.resolve();
+    expect(MockWebSocket.instances).toHaveLength(0);
+    expect(lifecycle.onAppState).toBeUndefined();
   });
 
 });

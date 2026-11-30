@@ -3,13 +3,59 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./api";
 
-// api.ts refuses to load without a base URL; set it before the import runs.
-vi.hoisted(() => {
-  process.env.EXPO_PUBLIC_API_URL = "https://api.example.test";
-});
+// The base URL is resolved per request through lib/server-config (the
+// in-app configured address first, the compile-time EXPO_PUBLIC_API_URL as
+// fallback), so the env var no longer reaches api.ts at module load. The
+// mock keeps a mutable current value so tests can prove the client re-reads
+// it instead of latching onto whatever was set when the module loaded.
+const serverConfig = vi.hoisted(() => ({
+  apiUrl: "https://api.example.test" as string,
+}));
+vi.mock("@/lib/server-config", () => ({
+  getEffectiveApiUrl: () => serverConfig.apiUrl,
+}));
+
+// Pin Platform.OS to a value no hardcoded header could accidentally
+// satisfy — api.ts regressed to a literal "ios" once already (BLA-207).
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 
 // The real store pulls in expo-secure-store; the client only needs the slug.
 vi.mock("@/data/workspace-store", () => ({ getCurrentSlug: () => null }));
+
+describe("api runtime base URL and platform header", () => {
+  afterEach(() => {
+    serverConfig.apiUrl = "https://api.example.test";
+    vi.unstubAllGlobals();
+  });
+
+  it("sends X-Client-OS from Platform.OS instead of a hardcoded value", async () => {
+    const fetchMock = vi.fn(async () => Response.json([]));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.listAgents();
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers["X-Client-OS"]).toBe("android");
+  });
+
+  it("sends the same platform header on the multipart upload path", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ id: "att-1", filename: "f.txt", url: "mc://file/att-1" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await api.uploadFile({ uri: "file:///tmp/f.txt", name: "f.txt", type: "text/plain" });
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers["X-Client-OS"]).toBe("android");
+  });
+
+  it("re-reads the server address on every request, not once at module load", async () => {
+    const fetchMock = vi.fn(async () => Response.json([]));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.listAgents();
+    serverConfig.apiUrl = "https://other.example.test";
+    await api.listAgents();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.example.test/api/agents");
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://other.example.test/api/agents");
+  });
+});
 
 describe("api.listAgents", () => {
   afterEach(() => vi.unstubAllGlobals());

@@ -14,8 +14,10 @@
  * exactly. We don't import the core helper because its `getBaseUrl()`
  * pulls from a singleton ApiClient that lives in `@multica/core/api` —
  * not on the mobile sharing whitelist (apps/mobile/CLAUDE.md "mirror,
- * don't import"). Mobile reads its own `EXPO_PUBLIC_API_URL` from the
- * Expo env, the same value the rest of `data/api.ts` uses.
+ * don't import"). Mobile reads the effective URL via
+ * `lib/server-config.ts` — the address configured in the app when set,
+ * else the `EXPO_PUBLIC_API_URL` compile-time value, the same source
+ * `data/api.ts` resolves per request.
  *
  * Contract:
  *   - null / undefined / "" → null (caller should treat as "no URL").
@@ -25,7 +27,19 @@
  *                             base before joining).
  */
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
+import { getEffectiveApiUrl } from "@/lib/server-config";
+
+/** Per-call, so a server address configured in the login screen takes
+ *  effect immediately. Nothing configured and no compile-time value hands
+ *  back "" (server-relative paths pass through unchanged — the same
+ *  contract as the old empty-env behavior) instead of throwing mid-render. */
+function apiBaseUrl(): string {
+  try {
+    return getEffectiveApiUrl();
+  } catch {
+    return "";
+  }
+}
 
 export function resolveAttachmentUrlWithBase(
   rawUrl: string | null | undefined,
@@ -40,5 +54,5 @@ export function resolveAttachmentUrlWithBase(
 export function resolveAttachmentUrl(
   rawUrl: string | null | undefined,
 ): string | null {
-  return resolveAttachmentUrlWithBase(rawUrl, API_URL);
+  return resolveAttachmentUrlWithBase(rawUrl, apiBaseUrl());
 }

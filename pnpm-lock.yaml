@@ -234,6 +234,9 @@ patchedDependencies:
   micromark-extension-gfm-autolink-literal@2.1.0:
     hash: 20676bd882c25278e01dfb34676096201fab3bc6682ec1a65f62c021d84889c6
     path: patches/micromark-extension-gfm-autolink-literal@2.1.0.patch
+  react-native-shiki-engine@0.3.10:
+    hash: 53f0a05bfd1783f5ec862cad428409f347a61653b3f8c8164513adda68799d26
+    path: patches/react-native-shiki-engine@0.3.10.patch
 
 importers:
 
@@ -691,7 +694,7 @@ importers:
         version: 4.26.2(react-native@0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
       react-native-shiki-engine:
         specifier: ^0.3.10
-        version: 0.3.10(react-native@0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
+        version: 0.3.10(patch_hash=53f0a05bfd1783f5ec862cad428409f347a61653b3f8c8164513adda68799d26)(react-native@0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
       react-native-svg:
         specifier: 15.15.4
         version: 15.15.4(react-native@0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
@@ -23304,7 +23307,7 @@ snapshots:
       react-native: 0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3)
       warn-once: 0.1.1
 
-  react-native-shiki-engine@0.3.10(react-native@0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3))(react@19.2.3):
+  react-native-shiki-engine@0.3.10(patch_hash=53f0a05bfd1783f5ec862cad428409f347a61653b3f8c8164513adda68799d26)(react-native@0.86.3(@babel/core@7.29.0)(@react-native/metro-config@0.86.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.3))(react@19.2.3):
     dependencies:
       '@shikijs/types': 3.23.0
       '@shikijs/vscode-textmate': 10.0.2

@@ -1,0 +1,16 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 043a64f2c20c1c129eb8022c886bd34640eff22d..a11f756532cc6204d3082929cdcede1376baf30d 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -149,7 +149,10 @@ dependencies {
+   //noinspection GradleDynamicVersion
+   implementation "com.facebook.react:react-native:+"
+   implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+-  implementation "com.facebook.fbjni:fbjni:+"
++  // fbjni pinned to the version react-android 0.86.3 pairs with; `+` resolves to a
++  // newer fbjni whose libfbjni.so needs a newer libc++ than the one packaged
++  // (missing __cxa_init_primary_exception), crashing SoLoader at app start.
++  implementation "com.facebook.fbjni:fbjni:0.7.0"
+ }
+ 
+ if (isNewArchitectureEnabled()) {

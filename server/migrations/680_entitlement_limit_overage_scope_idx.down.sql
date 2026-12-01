@@ -1,1 +1,0 @@
-DROP INDEX CONCURRENTLY IF EXISTS uq_entitlement_limit_overage_scope;

@@ -1,1 +1,0 @@
-DROP INDEX CONCURRENTLY IF EXISTS uq_task_usage_hourly_squad_key_idx;

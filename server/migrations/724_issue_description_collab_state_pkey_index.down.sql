@@ -1,1 +1,0 @@
-DROP INDEX CONCURRENTLY IF EXISTS issue_description_collab_state_pkey_idx;

@@ -1,1 +1,0 @@
-ALTER TABLE skill DROP COLUMN IF EXISTS revision;

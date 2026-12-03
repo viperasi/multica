@@ -9,6 +9,7 @@
     "copy": "Copy",
     "create": "Create",
     "delete": "Delete",
+    "destructive_hint": "Destructive action",
     "discard": "Discard",
     "done": "Done",
     "download": "Download",

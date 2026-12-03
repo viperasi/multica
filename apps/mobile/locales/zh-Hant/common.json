@@ -9,6 +9,7 @@
     "copy": "複製",
     "create": "建立",
     "delete": "刪除",
+    "destructive_hint": "危險操作",
     "discard": "放棄",
     "done": "完成",
     "download": "下載",
